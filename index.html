@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>eBorang Bantuan v1.3 (Fixed) — KWAPM · BAP · RMT · Biasiswa</title>
+<style>
+:root{
+  --bg:#f6f9ff; --card:#ffffff; --ink:#0b1b2b; --muted:#667085; --line:#e6eef8;
+  --accent:#2563eb; --chip:#eff4ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial}
+header{display:flex;align-items:center;gap:.8rem;padding:12px 16px;border-bottom:1px solid var(--line);background:#fff;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0}
+.sub{color:var(--muted);font-size:12px}
+.container{max-width:1200px;margin:auto;padding:12px 16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{appearance:none;border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip{background:var(--chip);border:1px solid var(--line);padding:6px 10px;border-radius:999px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 8px 22px rgba(10,45,90,.06)}
+.grid{display:grid;gap:10px}
+@media(min-width:860px){ .grid.cols-2{grid-template-columns:1fr 1fr} .grid.cols-3{grid-template-columns:repeat(3,1fr)} }
+label.l{display:flex;flex-direction:column;gap:6px}
+input,select,textarea{font:inherit;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;color:var(--ink)}
+textarea{min-height:64px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.tab-btn{border:1px solid var(--line);background:#fff;padding:8px 12px;border-radius:10px;cursor:pointer}
+.tab-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.view{display:none}
+.view.active{display:block}
+.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--muted);text-transform:uppercase}
+.kpi{display:flex;gap:10px;flex-wrap:wrap}
+.kpi .pill{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 8px;color:var(--muted);font-size:12px}
+.mini{font-size:12px;color:#333}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#fff;border:1px solid var(--line);padding:10px 12px;border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.12);z-index:10000}
+.print-hint{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>eBorang Bantuan v1.3 (Fixed)</h1>
+    <div class="sub">KWAPM • BAP • RMT • Biasiswa — import CSV, cache, cetak (tetingkap baru)</div>
+  </div>
+  <div class="row" style="margin-left:auto">
+    <span class="chip" id="now">–</span>
+    <button class="btn" id="btnTpl">Muat Turun Templat CSV</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <section class="card no-print">
+    <div class="row" style="justify-content:space-between">
+      <div class="row">
+        <label class="chip">Import CSV (gabungan)<input type="file" id="csvAll" accept=".csv"></label>
+        <label class="chip">Import 📄 KWAPM<input type="file" id="csvKW" accept=".csv"></label>
+        <label class="chip">Import 📄 BAP<input type="file" id="csvBAP" accept=".csv"></label>
+        <label class="chip">Import 📄 RMT<input type="file" id="csvRMT" accept=".csv"></label>
+        <label class="chip">Import 📄 Biasiswa<input type="file" id="csvBIS" accept=".csv"></label>
+        <button class="btn" id="btnSave">Simpan Cache</button>
+        <button class="btn" id="btnClear">Kosongkan Cache</button>
+      </div>
+      <div class="row">
+        <select id="tahunSel"></select>
+        <select id="kelasSel"></select>
+      </div>
+    </div>
+    <div class="mini">Tip: Gunakan 1 fail gabungan (lajur JENIS_BANTUAN) atau 4 fail per-tab. Sistem gabungkan semua. Klik cetak untuk buka tetingkap pratonton cetak.</div>
+  </section>
+
+  <div class="tabs no-print" id="tabs">
+    <button class="tab-btn active" data-tab="kwamp">KWAPM</button>
+    <button class="tab-btn" data-tab="bap">BAP</button>
+    <button class="tab-btn" data-tab="rmt">RMT</button>
+    <button class="tab-btn" data-tab="biasiswa">Biasiswa</button>
+  </div>
+
+  <!-- KWAPM -->
+  <section class="view active" id="view-kwamp">
+    <div class="kpi"><span class="pill">Senarai penerima KWAPM</span><span class="pill" id="kpiKW">0 murid</span></div>
+    <div class="grid cols-3 card">
+      <label class="l">Nama Sekolah <input id="meta_sek"></label>
+      <label class="l">Kod Sekolah <input id="meta_kod"></label>
+      <label class="l">Tahun Bantuan <input id="meta_tahun" type="number" min="2015" max="2100" value=""></label>
+      <label class="l">Nama Bank <input id="meta_bank"></label>
+      <label class="l">No. Akaun Bank <input id="meta_akaun"></label>
+      <label class="l">Peruntukan Diterima (RM) <input id="meta_per" type="number" step="0.01"></label>
+      <label class="l">Diagih (RM) <input id="meta_diag" type="number" step="0.01"></label>
+      <label class="l">Lebihan (RM) <input id="meta_leb" type="number" step="0.01"></label>
+      <div class="row">
+        <button class="btn" id="metaSave">Simpan Perakuan</button>
+        <button class="btn primary" id="kwPrint">Cetak Borang Akuan KWAPM</button>
+      </div>
+    </div>
+    <div class="tablewrap card">
+      <table id="tblKW"><thead><tr><th>Bil</th><th>Nama Murid</th><th>Kelas</th><th>Tahun</th><th>Nama Penerima</th><th>Hubungan</th><th>Catatan</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- BAP -->
+  <section class="view" id="view-bap">
+    <div class="kpi"><span class="pill">Senarai penerima BAP</span><span class="pill" id="kpiBAP">0 murid</span></div>
+    <div class="row card">
+      <button class="btn primary" id="bapPrint">Cetak Borang Akuan BAP</button>
+    </div>
+    <div class="tablewrap card">
+      <table id="tblBAP"><thead><tr><th>Bil</th><th>Nama Murid</th><th>Kelas</th><th>Tahun</th><th>Nama Penerima</th><th>Hubungan</th><th>Catatan</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- RMT -->
+  <section class="view" id="view-rmt">
+    <div class="kpi"><span class="pill">Senarai penerima RMT</span><span class="pill" id="kpiRMT">0 murid</span></div>
+    <div class="row card">
+      <button class="btn primary" id="rmtPrint">Cetak Borang Akuan RMT</button>
+    </div>
+    <div class="tablewrap card">
+      <table id="tblRMT"><thead><tr><th>Bil</th><th>Nama Murid</th><th>Kelas</th><th>Tahun</th><th>Nama Penerima</th><th>Hubungan</th><th>Catatan</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- Biasiswa -->
+  <section class="view" id="view-biasiswa">
+    <div class="kpi"><span class="pill">Senarai penerima Biasiswa</span><span class="pill" id="kpiBIS">0 murid</span></div>
+    <div class="row card">
+      <button class="btn primary" id="bisPrint">Cetak Borang Akuan Biasiswa</button>
+    </div>
+    <div class="tablewrap card">
+      <table id="tblBIS"><thead><tr><th>Bil</th><th>Nama Murid</th><th>Kelas</th><th>Tahun</th><th>Nama Penerima</th><th>Hubungan</th><th>Catatan</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <div class="print-hint no-print">Nota: Paparan cetak dibuka dalam tetingkap baru (preview). Tekan Print di tetingkap tersebut apabila sudah sedia.</div>
+</div>
+
+<script>
+/* ========== Utilities ========== */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+function tick(){ $('#now').textContent = new Date().toLocaleString('ms-MY'); }
+setInterval(tick, 1000); tick();
+function toast(msg){ const d=document.createElement('div'); d.className='toast'; d.textContent=msg; document.body.appendChild(d); setTimeout(()=>d.remove(),2200); }
+
+/* ========== State ========== */
+const STORE_KEY = 'eborang_v13_fixed_cache';
+let DB = []; // canonical records
+let META = { sekolah:'', kod:'', tahun:(new Date()).getFullYear(), bank:'', akaun:'', peruntukan:0, diagih:0, lebihan:0 };
+
+/* ========== Robust CSV parser & canonicalizer ========== */
+function detectDelimiter(line){
+  const counts = {',':(line.match(/,/g)||[]).length, ';':(line.match(/;/g)||[]).length, '\t':(line.match(/\t/g)||[]).length};
+  let del = ','; if(counts[';']>counts[','] && counts[';']>=counts['\t']) del=';'; else if(counts['\t']>counts[','] && counts['\t']>=counts[';']) del='\t';
+  return del;
+}
+function parseCSV(text){
+  if(!text) return [];
+  text = String(text).replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+  const firstLine = text.split('\n',1)[0] || '';
+  const delim = detectDelimiter(firstLine);
+  const rows = [];
+  let cur = '', row = [], inQ = false;
+  for(let i=0;i<text.length;i++){
+    const ch = text[i], nx = text[i+1];
+    if(inQ){
+      if(ch === '"' && nx === '"'){ cur += '"'; i++; }
+      else if(ch === '"'){ inQ = false; }
+      else { cur += ch; }
+    } else {
+      if(ch === '"'){ inQ = true; }
+      else if(ch === delim){ row.push(cur); cur = ''; }
+      else if(ch === '\n'){ row.push(cur); rows.push(row); row = []; cur = ''; }
+      else cur += ch;
+    }
+  }
+  if(cur.length || row.length){ row.push(cur); rows.push(row); }
+  const cleaned = rows.filter(r=> r.some(c=> String(c||'').trim() !== '')).map(r=> r.map(c=> String(c||'').trim()));
+  if(!cleaned.length) return [];
+  const header = cleaned[0].map(h => String(h||'').trim());
+  return cleaned.slice(1).map(r=> Object.fromEntries(header.map((h,i)=>[h, r[i]??''])));
+}
+function canonicalize(rows){
+  // map various header names -> standard keys
+  return rows.map(r=>{
+    const out = {};
+    const mapKey = k => {
+      if(!k) return null; k = String(k).toLowerCase().trim();
+      if(['jenis_bantuan','skema','bantuan','jenis'].includes(k)) return 'JENIS_BANTUAN';
+      if(['nama','nama murid','murid','name'].includes(k)) return 'NAMA';
+      if(['kelas','class','darjah','tingkatan'].includes(k)) return 'KELAS';
+      if(['tahun','year'].includes(k)) return 'TAHUN';
+      if(['nama_penerima','nama penerima','nama penjaga','penjaga','ibu bapa/penjaga'].includes(k)) return 'NAMA_PENERIMA';
+      if(['hubungan','hubungan dgn murid','relation'].includes(k)) return 'HUBUNGAN';
+      if(['no_kp','mykid','mykad','no_kp_penjaga'].includes(k)) return 'NO_KP_PENJAGA';
+      if(['catatan','nota','remark'].includes(k)) return 'CATATAN';
+      if(['sekolah','nama sekolah'].includes(k)) return 'SEKOLAH';
+      if(['kod_sekolah','kod sekolah'].includes(k)) return 'KOD_SEKOLAH';
+      if(['bank','nama bank'].includes(k)) return 'BANK';
+      if(['akaun','no akaun','akaun (no.)','no.akaun'].includes(k)) return 'AKAUN';
+      return null;
+    };
+    Object.keys(r).forEach(k=>{
+      const kk = mapKey(k);
+      if(kk) out[kk] = String(r[k]||'').trim();
+    });
+    // fallback: if no canonical keys found, try common raw headers
+    if(!out.NAMA && (r.NAMA||r.nama)) out.NAMA = r.NAMA||r.nama;
+    if(!out.JENIS_BANTUAN && (r.JENIS_BANTUAN || r.bantuan || r.SKEMA)) out.JENIS_BANTUAN = r.JENIS_BANTUAN || r.bantuan || r.SKEMA;
+    // normalise jenis bantuan
+    if(out.JENIS_BANTUAN){
+      const s = String(out.JENIS_BANTUAN||'').toUpperCase();
+      if(/KWAP?M/.test(s)) out.JENIS_BANTUAN = 'KWAPM';
+      else if(/BAP/.test(s)) out.JENIS_BANTUAN = 'BAP';
+      else if(/RMT/.test(s)) out.JENIS_BANTUAN = 'RMT';
+      else if(/BIASIS?WA/.test(s)) out.JENIS_BANTUAN = 'Biasiswa';
+    }
+    return out;
+  });
+}
+
+/* ========== Rendering & helpers ========== */
+function byKind(kind){
+  const k = (kind || currentKind()).toString();
+  return (DB||[]).filter(r => ((r.JENIS_BANTUAN||'').toUpperCase() === (k==='Biasiswa'?'BIASISWA':k).toUpperCase()) );
+}
+function fillTable(tblEl, rows){
+  const tb = tblEl.querySelector('tbody'); tb.innerHTML = '';
+  rows.forEach((r,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${i+1}</td><td>${escapeHTML(r.NAMA||'')}</td><td>${escapeHTML(r.KELAS||'')}</td><td>${escapeHTML(r.TAHUN||'')}</td><td>${escapeHTML(r.NAMA_PENERIMA||'')}</td><td>${escapeHTML(r.HUBUNGAN||'')}</td><td>${escapeHTML(r.CATATAN||'')}</td>`;
+    tb.appendChild(tr);
+  });
+}
+function escapeHTML(s){ if(s===undefined||s===null) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function renderAll(){
+  fillTable($('#tblKW'), byKind('KWAPM')); $('#kpiKW').textContent = `${byKind('KWAPM').length} murid`;
+  fillTable($('#tblBAP'), byKind('BAP')); $('#kpiBAP').textContent = `${byKind('BAP').length} murid`;
+  fillTable($('#tblRMT'), byKind('RMT')); $('#kpiRMT').textContent = `${byKind('RMT').length} murid`;
+  fillTable($('#tblBIS'), byKind('Biasiswa')); $('#kpiBIS').textContent = `${byKind('Biasiswa').length} murid`;
+  hydrateFilters();
+}
+
+/* filters (simple) */
+function hydrateFilters(){
+  const years = Array.from(new Set(DB.map(x=>x.TAHUN).filter(Boolean))).sort();
+  const kelas = Array.from(new Set(DB.map(x=>x.KELAS).filter(Boolean))).sort();
+  $('#tahunSel').innerHTML = `<option value="">— Semua Tahun —</option>` + years.map(y=>`<option>${y}</option>`).join('');
+  $('#kelasSel').innerHTML = `<option value="">— Semua Kelas —</option>` + kelas.map(k=>`<option>${k}</option>`).join('');
+  $('#tahunSel').onchange = $('#kelasSel').onchange = () => { renderAll(); };
+}
+
+/* ========== Print preview in new window (user requested) ========== */
+function openPrintWindow(kind){
+  // build printable HTML
+  const rows = byKind(kind);
+  const titleMap = { 'KWAPM':'KUMPULAN WANG AMANAH PELAJAR MISKIN (KWAPM)', 'BAP':'BANTUAN AWAL PERSEKOLAHAN (BAP)', 'RMT':'RANCANGAN MAKANAN TAMBAHAN (RMT)', 'Biasiswa':'BIASISWA' };
+  const title = 'BORANG AKUAN PENERIMAAN';
+  const subtitle = titleMap[kind] || kind;
+  const metaSek = escapeHTML(META.sekolah || $('#meta_sek')?.value || '');
+  const metaKod = escapeHTML(META.kod || $('#meta_kod')?.value || '');
+  const metaBank = escapeHTML(META.bank || $('#meta_bank')?.value || '');
+  const metaAkaun = escapeHTML(META.akaun || $('#meta_akaun')?.value || '');
+  const metaPer = Number(META.peruntukan || $('#meta_per')?.value || 0).toFixed(2);
+  const metaDia = Number(META.diagih || $('#meta_diag')?.value || 0).toFixed(2);
+  const metaLeb = Number(META.lebihan || $('#meta_leb')?.value || 0).toFixed(2);
+  const yearStr = String(META.tahun || $('#meta_tahun')?.value || new Date().getFullYear());
+
+  let rowsHtml = '';
+  rows.forEach((r,i)=>{
+    rowsHtml += `<tr>
+      <td style="border:1px solid #000;padding:6px">${i+1}</td>
+      <td style="border:1px solid #000;padding:6px">${escapeHTML(r.NAMA||'')}</td>
+      <td style="border:1px solid #000;padding:6px">${escapeHTML(r.KELAS||r.TAHUN||'')}</td>
+      <td style="border:1px solid #000;padding:6px">${escapeHTML(r.NAMA_PENERIMA||'')}</td>
+      <td style="border:1px solid #000;padding:6px">${escapeHTML(r.HUBUNGAN||'')}</td>
+      <td style="border:1px solid #000;padding:6px"></td>
+      <td style="border:1px solid #000;padding:6px">${escapeHTML(r.CATATAN||'')}</td>
+    </tr>`;
+  });
+
+  const printHtml = `
+  <!doctype html>
+  <html>
+  <head>
+    <meta charset="utf-8">
+    <title>${escapeHTML(title)} — ${escapeHTML(subtitle)}</title>
+    <style>
+      body{font-family:Arial,Helvetica,sans-serif;padding:18px;color:#000}
+      h1,h2{margin:0}
+      .meta{margin-top:8px;margin-bottom:12px}
+      table{border-collapse:collapse;width:100%;font-size:13px}
+      th{border:1px solid #000;padding:6px;background:#f7f7f7}
+      td{padding:6px}
+      .small{font-size:12px;color:#333;margin-top:8px}
+      .footer{margin-top:18px;font-size:12px}
+      @media print{ @page{ size:A4 landscape; margin:14mm } }
+    </style>
+  </head>
+  <body>
+    <h1>${escapeHTML(title)}</h1>
+    <h2 style="font-weight:600;margin-top:6px">${escapeHTML(subtitle)}</h2>
+    <div class="meta">
+      <div><strong>Sekolah:</strong> ${metaSek} &nbsp; <strong>Kod:</strong> ${metaKod} &nbsp; <strong>Tahun:</strong> ${yearStr}</div>
+      <div style="margin-top:6px"><strong>Bank:</strong> ${metaBank} &nbsp; <strong>No Akaun:</strong> ${metaAkaun}</div>
+      <div style="margin-top:6px"><strong>Peruntukan:</strong> RM ${metaPer} &nbsp; <strong>Diagih:</strong> RM ${metaDia} &nbsp; <strong>Lebihan:</strong> RM ${metaLeb}</div>
+    </div>
+
+    <table aria-label="Senarai penerima">
+      <thead>
+        <tr><th style="width:50px">Bil</th><th>Nama Murid</th><th>Tahun/Kelas</th><th>Nama Penerima</th><th>Hubungan</th><th style="width:140px">Tarikh/Tandatangan</th><th>Catatan</th></tr>
+      </thead>
+      <tbody>
+        ${rowsHtml || `<tr><td colspan="7" style="padding:12px;border:1px solid #000">Tiada rekod</td></tr>`}
+      </tbody>
+    </table>
+
+    <div class="footer">
+      <p>Nota: Semak sebelum cetak. Tekan <strong>Print</strong> pada tetingkap ini untuk membuka dialog cetak.</p>
+    </div>
+  </body>
+  </html>`;
+
+  // open in new window
+  const w = window.open('', '_blank', 'noopener');
+  if(!w){ alert('Tetingkap baru telah disekat oleh browser. Benarkan popup untuk meneruskan.'); return; }
+  w.document.open();
+  w.document.write(printHtml);
+  w.document.close();
+  // do not auto print; user may inspect and invoke print manually
+}
+
+/* ========== CSV import wiring ========== */
+async function handleFileInput(file){
+  if(!file) return [];
+  const txt = await file.text();
+  const parsed = parseCSV(txt);
+  const canon = canonicalize(parsed);
+  return canon;
+}
+function mergeRecords(arr, forceKind){
+  if(!Array.isArray(arr) || !arr.length) return 0;
+  arr.forEach(r=>{
+    if(forceKind && !r.JENIS_BANTUAN) r.JENIS_BANTUAN = forceKind;
+    // ensure minimal shape
+    DB.push(Object.assign({}, r));
+  });
+  persist();
+  renderAll();
+  return arr.length;
+}
+
+/* wire file inputs */
+['#csvAll','#csvKW','#csvBAP','#csvRMT','#csvBIS'].forEach(sel=>{
+  $(sel).addEventListener('change', async e=>{
+    const f = e.target.files?.[0]; if(!f) return;
+    try{
+      const arr = await handleFileInput(f);
+      let forced = null;
+      if(sel === '#csvKW') forced = 'KWAPM';
+      else if(sel === '#csvBAP') forced = 'BAP';
+      else if(sel === '#csvRMT') forced = 'RMT';
+      else if(sel === '#csvBIS') forced = 'Biasiswa';
+      const added = mergeRecords(arr, forced);
+      toast(`Import ${f.name} — ${added} rekod ditambah`);
+    } catch(err){
+      console.error(err);
+      alert('Gagal baca fail CSV: ' + (err && err.message || 'unknown'));
+    } finally {
+      e.target.value = '';
+    }
+  });
+});
+
+/* ========== Save / Restore (cache) ========== */
+function persist(){
+  try{
+    localStorage.setItem(STORE_KEY, JSON.stringify({db:DB, meta:META}));
+  }catch(e){ console.warn('persist failed', e); }
+}
+function restore(){
+  try{
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    DB = s.db || [];
+    META = Object.assign(META, s.meta || {});
+    // populate meta fields
+    $('#meta_sek').value = META.sekolah || '';
+    $('#meta_kod').value = META.kod || '';
+    $('#meta_tahun').value = META.tahun || new Date().getFullYear();
+    $('#meta_bank').value = META.bank || '';
+    $('#meta_akaun').value = META.akaun || '';
+    $('#meta_per').value = META.peruntukan || '';
+    $('#meta_diag').value = META.diagih || '';
+    $('#meta_leb').value = META.lebihan || '';
+  }catch(e){ DB = []; }
+}
+$('#btnSave').onclick = ()=>{ persist(); toast('Cache disimpan.'); };
+$('#btnClear').onclick = ()=>{ if(!confirm('Kosongkan cache dan data?')) return; localStorage.removeItem(STORE_KEY); DB = []; META = {sekolah:'',kod:'',tahun:(new Date()).getFullYear(),bank:'',akaun:'',peruntukan:0,diagih:0,lebihan:0}; renderAll(); toast('Cache dibersihkan.'); };
+
+/* meta save */
+$('#metaSave').onclick = ()=> {
+  META.sekolah = $('#meta_sek').value || '';
+  META.kod = $('#meta_kod').value || '';
+  META.tahun = $('#meta_tahun').value || new Date().getFullYear();
+  META.bank = $('#meta_bank').value || '';
+  META.akaun = $('#meta_akaun').value || '';
+  META.peruntukan = Number($('#meta_per').value || 0);
+  META.diagih = Number($('#meta_diag').value || 0);
+  META.lebihan = Number($('#meta_leb').value || 0);
+  persist();
+  toast('Perakuan disimpan.');
+};
+
+/* ========== Print buttons ========== */
+$('#kwPrint').onclick = ()=> openPrintWindow('KWAPM');
+$('#bapPrint').onclick = ()=> openPrintWindow('BAP');
+$('#rmtPrint').onclick = ()=> openPrintWindow('RMT');
+$('#bisPrint').onclick = ()=> openPrintWindow('Biasiswa');
+
+/* ========== Tab navigation ========== */
+$('#tabs').addEventListener('click', e=>{
+  const btn = e.target.closest('.tab-btn'); if(!btn) return;
+  $$('.tab-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active');
+  $$('.view').forEach(v=>v.classList.remove('active')); $('#view-'+btn.dataset.tab).classList.add('active');
+});
+
+/* ========== CSV template ========== */
+$('#btnTpl').onclick = ()=>{
+  const head = ['JENIS_BANTUAN','NAMA','KELAS','TAHUN','NAMA_PENERIMA','HUBUNGAN','NO_KP_PENJAGA','CATATAN','SEKOLAH','KOD_SEKOLAH','BANK','AKAUN'];
+  const rows = [
+    ['KWAPM','ALI BIN AZIZ','2 MARWAH','2025','AZIZ BIN AHMAD','BAPA','650101-01-1234','Tunai','SK CONTOH','ABA1234','BANK A','1234567890'],
+    ['KWAPM','AISYAH BT AMIN','2 SAFA','2025','AMINAH BT ALI','IBU','690202-01-5678','Kredit Akaun','SK CONTOH','ABA1234','BANK A','1234567890'],
+    ['BAP','BALA KRISHNAN','4 MARWAH','2025','KRISHNAN','BAPA','700303-08-9999','Tunai','SK CONTOH','ABA1234','',''],
+    ['RMT','CHONG WEI','3 SAFA','2025','CHAN MEI','IBU','720404-10-8888','-','SK CONTOH','ABA1234','',''],
+    ['Biasiswa','DAYANG NUR','6 MARWAH','2025','HAMZAH','BAPA','680505-02-7777','-','SK CONTOH','ABA1234','','']
+  ];
+  const csv = [head.join(','), ...rows.map(r=> r.map(v=>`"${String(v||'').replace(/"/g,'""')}"`).join(','))].join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'templat_ebantuan.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+};
+
+/* ========== Boot ========== */
+restore();
+renderAll();
+
+</script>
+</body>
+</html>
